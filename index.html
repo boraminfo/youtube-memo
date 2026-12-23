@@ -1038,6 +1038,9 @@ h2{font-size:19px;margin:28px 0 10px}
 .ge-btn.plain{background:transparent;color:var(--ink);border-color:var(--line)}
 .ge-row{display:flex;gap:10px}.ge-row .ge-btn{flex:1}
 .ge-bar{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}
+.ge-tf{font:inherit;font-size:13px;font-weight:600;margin-left:8px;padding:2px 10px;min-height:30px;border-radius:8px;border:1px solid light-dark(#cbbdf2,#5b4a8f);background:light-dark(#ece6fb,#3a2f5c);color:light-dark(#3c2a7a,#ece6fb);cursor:pointer;vertical-align:middle}
+.ge-tfbox{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+.ge-tfbox input{flex:1 1 220px;font:inherit;font-size:16px;min-height:40px;padding:4px 10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
 .ge-ctl{display:flex;gap:6px;align-items:center;margin-top:4px}
 .ge-del,.ge-mv{font:inherit;min-height:36px;border-radius:8px;border:1px solid var(--line);background:transparent;cursor:pointer}
 .ge-del{font-size:13px;padding:0 12px;color:var(--mute)}
@@ -1085,6 +1088,7 @@ h2{font-size:19px;margin:28px 0 10px}
   const ops={
     add(doc,{cat,url,title}){const s=findSec(doc,cat);if(!s) throw new Error('분류 없음');const it=newItem(doc,url,title);const e=s.note.querySelector(':scope > p.empty');if(e)e.remove();s.note.appendChild(it);renumber(s.note);return it;},
     del(doc,{cat,key}){const s=findSec(doc,cat);if(!s) return;const it=[...s.note.querySelectorAll(':scope > .item')].find(x=>itemKey(x)===key);if(it){it.remove();renumber(s.note);}},
+    title(doc,{cat,key,title}){const s=findSec(doc,cat);if(!s) return;const it=[...s.note.querySelectorAll(':scope > .item')].find(x=>itemKey(x)===key);const t=it&&it.querySelector('p.t');if(!t) return;const num=(t.textContent.match(/^\s*\d+\.\s*/)||['1. '])[0];t.textContent=num+title;},
     move(doc,{cat,key,dir}){const s=findSec(doc,cat);if(!s) return;const items=[...s.note.querySelectorAll(':scope > .item')];const i=items.findIndex(x=>itemKey(x)===key),j=i+dir;if(i<0||j<0||j>=items.length) return;if(dir<0)s.note.insertBefore(items[i],items[j]);else s.note.insertBefore(items[j],items[i]);renumber(s.note);}
   };
   function b64dec(s){const bin=atob(s.replace(/\s/g,''));const u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);return new TextDecoder().decode(u);}
@@ -1123,6 +1127,22 @@ h2{font-size:19px;margin:28px 0 10px}
     const mv=dir=>{const key=itemKey(it);ops.move(document,{cat,key,dir});(dir<0?up:dn).focus();commit('move',{cat,key,dir},'순서: '+cat+' '+key+(dir<0?' 위로':' 아래로'));};
     up.addEventListener('click',()=>mv(-1));dn.addEventListener('click',()=>mv(1));
     ctl.append(del,up,dn);it.appendChild(ctl);
+    const pt=it.querySelector('p.t');
+    if(pt&&pt.textContent.includes('(제목 확인 안 됨)')&&!pt.querySelector('.ge-tf')){
+      const b=document.createElement('button');b.type='button';b.className='ge-tf';b.textContent='✏️ 제목 수정';
+      b.addEventListener('click',()=>{if(it.querySelector('.ge-tfbox'))return;
+        const box=document.createElement('div');box.className='ge-tfbox';
+        const inp=document.createElement('input');inp.type='text';inp.maxLength=300;inp.placeholder='제목을 입력하세요';inp.setAttribute('aria-label','새 제목');
+        const no=document.createElement('button');no.type='button';no.className='ge-btn plain';no.textContent='취소';
+        const ok=document.createElement('button');ok.type='button';ok.className='ge-btn';ok.textContent='저장';
+        box.append(inp,no,ok);pt.after(box);inp.focus();
+        no.onclick=()=>box.remove();
+        const save=()=>{const v=inp.value.trim();if(!v){inp.focus();return;}const key=itemKey(it);
+          const tn=[...pt.childNodes].find(x=>x.nodeType===3);const num=((tn?tn.textContent:'').match(/^\s*\d+\.\s*/)||['1. '])[0];
+          if(tn)tn.textContent=num+v;b.remove();box.remove();commit('title',{cat,key,title:v},'제목 수정: '+cat+' '+v);};
+        ok.onclick=save;inp.addEventListener('keydown',e=>{if(e.key==='Enter')save();if(e.key==='Escape')box.remove();});});
+      pt.appendChild(b);
+    }
   }
   async function fetchTitle(url){
     try{const r=await fetch('https://noembed.com/embed?url='+encodeURIComponent(url));if(r.ok){const j=await r.json();if(j&&typeof j.title==='string'&&j.title)return j.title.slice(0,300);}}catch(e){}
