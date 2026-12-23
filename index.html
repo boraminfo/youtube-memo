@@ -866,5 +866,153 @@ h2{font-size:19px;margin:28px 0 10px}
 
   <div id="end"></div>
 </main>
+<!-- GHEDIT:START -->
+<style>
+.ge-admin{display:block;margin:28px auto 8px;font:inherit;font-size:12px;color:var(--mute);background:none;border:0;opacity:.55;cursor:pointer;min-height:32px;padding:0 10px}
+.ge-panel{display:none;background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:14px;margin:0 0 16px;flex-direction:column;gap:10px}
+.ge-panel.open{display:flex}
+.ge-panel label{font-size:14px;color:var(--mute);display:flex;flex-direction:column;gap:4px}
+.ge-panel select,.ge-panel input{font:inherit;font-size:16px;min-height:44px;padding:6px 10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+.ge-btn{font:inherit;font-size:15px;font-weight:700;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid light-dark(#b5d8f3,#2f5674);background:light-dark(#dcefff,#1f3a50);color:light-dark(#14324a,#dcefff);cursor:pointer}
+.ge-btn.plain{background:transparent;color:var(--ink);border-color:var(--line)}
+.ge-row{display:flex;gap:10px}.ge-row .ge-btn{flex:1}
+.ge-bar{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}
+.ge-ctl{display:flex;gap:6px;align-items:center;margin-top:4px}
+.ge-del,.ge-mv{font:inherit;min-height:36px;border-radius:8px;border:1px solid var(--line);background:transparent;cursor:pointer}
+.ge-del{font-size:13px;padding:0 12px;color:var(--mute)}
+.ge-del.arm{border-color:#c0392b;color:#fff;background:#c0392b}
+.ge-mv{font-size:16px;line-height:1;min-width:40px;color:var(--ink)}
+.ge-mv:disabled,.ge-del:disabled{opacity:.3;cursor:default}
+.ge-btn:focus-visible,.ge-del:focus-visible,.ge-mv:focus-visible,.ge-admin:focus-visible,.ge-panel input:focus-visible,.ge-panel select:focus-visible{outline:3px solid var(--link);outline-offset:2px}
+.ge-msg{font-size:14px;color:var(--mute);min-height:1.4em;margin:0}
+.ge-toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:14px;z-index:50;max-width:90vw;display:none}
+</style>
+<script>
+(function(){
+  const OWNER=location.hostname.split('.')[0];
+  const REPO=location.pathname.split('/').filter(Boolean)[0];
+  if(!OWNER||!REPO||!/github\.io$/.test(location.hostname)) return;
+  const TK='gh_edit_token';
+  const API='https://api.github.com/repos/'+OWNER+'/'+REPO+'/contents/index.html';
+  const getTok=()=>{try{return localStorage.getItem(TK)||''}catch(e){return ''}};
+  const setTok=v=>{try{v?localStorage.setItem(TK,v):localStorage.removeItem(TK)}catch(e){}};
+  const VID=/(?:youtu\.be\/|shorts\/|[?&]v=|\/embed\/)([A-Za-z0-9_-]{11})/;
+  const keyOf=u=>{const m=String(u).match(VID);return m?'yt_'+m[1]:'u_'+String(u).replace(/[?#].*$/,'')};
+  const itemKey=it=>{const a=it.querySelector('p.t ~ a')||it.querySelector('a:not(.thumb)');return a?keyOf(a.getAttribute('href')||''):''};
+  const sectionsOf=doc=>[...doc.querySelectorAll('h2[id^="c"]')].map(h=>({id:h.id,name:h.textContent.trim(),note:h.closest('.sh')&&h.closest('.sh').nextElementSibling})).filter(s=>s.note&&s.note.classList.contains('note'));
+  const findSec=(doc,id)=>sectionsOf(doc).find(s=>s.id===id);
+  function renumber(note){
+    let n=0;const items=[...note.querySelectorAll(':scope > .item')];
+    items.forEach(it=>{n++;const t=it.querySelector('p.t');if(t&&t.firstChild&&t.firstChild.nodeType===3){t.firstChild.textContent=t.firstChild.textContent.replace(/^\s*\d+\.\s*/,n+'. ');}else if(t){t.textContent=t.textContent.replace(/^\s*\d+\.\s*/,n+'. ');}});
+    let empty=note.querySelector(':scope > p.empty');
+    if(n===0&&!empty){empty=note.ownerDocument.createElement('p');empty.className='empty';empty.textContent='아직 저장된 영상이 없어요.';note.appendChild(empty);}
+    if(n>0&&empty) empty.remove();
+    items.forEach((it,i)=>{const m=it.querySelectorAll('.ge-mv');if(m.length===2){m[0].disabled=i===0;m[1].disabled=i===items.length-1;}});
+  }
+  function newItem(doc,url,title){
+    const it=doc.createElement('div');it.className='item';
+    const m=url.match(VID);
+    if(m){const a=doc.createElement('a');a.className='thumb';a.href=url;a.target='_blank';a.rel='noopener';const img=doc.createElement('img');img.src='https://i.ytimg.com/vi/'+m[1]+'/hqdefault.jpg';img.alt='영상 썸네일';img.loading='lazy';img.width=480;img.height=270;a.appendChild(img);it.appendChild(a);}
+    const p=doc.createElement('p');p.className='t';p.textContent='0. '+title;it.appendChild(p);
+    const a2=doc.createElement('a');a2.href=url;a2.target='_blank';a2.rel='noopener';a2.textContent=url;it.appendChild(a2);
+    return it;
+  }
+  // operations work on any Document (live page or fetched copy)
+  const ops={
+    add(doc,{cat,url,title}){const s=findSec(doc,cat);if(!s) throw new Error('분류 없음');const it=newItem(doc,url,title);const e=s.note.querySelector(':scope > p.empty');if(e)e.remove();s.note.appendChild(it);renumber(s.note);return it;},
+    del(doc,{cat,key}){const s=findSec(doc,cat);if(!s) return;const it=[...s.note.querySelectorAll(':scope > .item')].find(x=>itemKey(x)===key);if(it){it.remove();renumber(s.note);}},
+    move(doc,{cat,key,dir}){const s=findSec(doc,cat);if(!s) return;const items=[...s.note.querySelectorAll(':scope > .item')];const i=items.findIndex(x=>itemKey(x)===key),j=i+dir;if(i<0||j<0||j>=items.length) return;if(dir<0)s.note.insertBefore(items[i],items[j]);else s.note.insertBefore(items[j],items[i]);renumber(s.note);}
+  };
+  function b64dec(s){const bin=atob(s.replace(/\s/g,''));const u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);return new TextDecoder().decode(u);}
+  function b64enc(str){const u=new TextEncoder().encode(str);let bin='';for(let i=0;i<u.length;i+=0x8000)bin+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000));return btoa(bin);}
+  const hdr=()=>({'Authorization':'Bearer '+getTok(),'Accept':'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'});
+  let queue=Promise.resolve();
+  const toast=document.createElement('div');toast.className='ge-toast';toast.setAttribute('role','status');document.body.appendChild(toast);
+  let tt=null;function say(m,keep){toast.textContent=m;toast.style.display='block';clearTimeout(tt);if(!keep)tt=setTimeout(()=>toast.style.display='none',3500);}
+  function commit(kind,arg,msg){
+    queue=queue.then(async()=>{
+      for(let attempt=0;attempt<2;attempt++){
+        const r=await fetch(API+'?ref=main&t='+Date.now(),{headers:hdr(),cache:'no-store'});
+        if(!r.ok) throw new Error('읽기 실패 '+r.status);
+        const j=await r.json();
+        const src=b64dec(j.content);
+        const doc=new DOMParser().parseFromString(src,'text/html');
+        ops[kind](doc,arg);
+        const doctype=/^\s*<!doctype[^>]*>/i.exec(src);
+        const out=(doctype?doctype[0]:'<!DOCTYPE html>')+'\n'+doc.documentElement.outerHTML+'\n';
+        const p=await fetch(API,{method:'PUT',headers:Object.assign({'Content-Type':'application/json'},hdr()),body:JSON.stringify({message:msg,content:b64enc(out),sha:j.sha,branch:'main'})});
+        if(p.ok){say('저장했어요. 다른 기기에는 1~2분 뒤에 보여요.');return;}
+        if(p.status!==409&&p.status!==422) throw new Error('저장 실패 '+p.status);
+      }
+      throw new Error('저장 충돌');
+    }).catch(e=>{say('저장하지 못했어요: '+e.message+' — 새로고침 후 다시 해 주세요.',true);});
+    return queue;
+  }
+  function decorate(it,cat){
+    if(it.querySelector('.ge-ctl')) return;
+    const ctl=document.createElement('div');ctl.className='ge-ctl';
+    const del=document.createElement('button');del.type='button';del.className='ge-del';del.textContent='삭제';let t=null;
+    del.addEventListener('click',()=>{if(!del.classList.contains('arm')){del.classList.add('arm');del.textContent='한 번 더 누르면 삭제';clearTimeout(t);t=setTimeout(()=>{del.classList.remove('arm');del.textContent='삭제'},4000);return;}
+      const key=itemKey(it);const note=it.parentElement;it.remove();renumber(note);commit('del',{cat,key},'삭제: '+cat+' '+key);});
+    const up=document.createElement('button');up.type='button';up.className='ge-mv';up.textContent='▲';up.setAttribute('aria-label','위로 옮기기');
+    const dn=document.createElement('button');dn.type='button';dn.className='ge-mv';dn.textContent='▼';dn.setAttribute('aria-label','아래로 옮기기');
+    const mv=dir=>{const key=itemKey(it);ops.move(document,{cat,key,dir});(dir<0?up:dn).focus();commit('move',{cat,key,dir},'순서: '+cat+' '+key+(dir<0?' 위로':' 아래로'));};
+    up.addEventListener('click',()=>mv(-1));dn.addEventListener('click',()=>mv(1));
+    ctl.append(del,up,dn);it.appendChild(ctl);
+  }
+  async function fetchTitle(url){
+    try{const r=await fetch('https://noembed.com/embed?url='+encodeURIComponent(url));if(r.ok){const j=await r.json();if(j&&typeof j.title==='string'&&j.title)return j.title.slice(0,300);}}catch(e){}
+    try{const r=await fetch('https://www.youtube.com/oembed?format=json&url='+encodeURIComponent(url));if(r.ok){const j=await r.json();if(typeof j.title==='string')return j.title.slice(0,300);}}catch(e){}
+    return '';
+  }
+  function enable(){
+    const secs=sectionsOf(document);
+    secs.forEach(s=>{s.note.querySelectorAll(':scope > .item').forEach(it=>decorate(it,s.id));renumber(s.note);});
+    const anchor=document.querySelector('.sub')||document.querySelector('h1');
+    const bar=document.createElement('div');bar.className='ge-bar';
+    const addB=document.createElement('button');addB.type='button';addB.className='ge-btn';addB.textContent='＋ 영상 추가';addB.setAttribute('aria-expanded','false');bar.appendChild(addB);
+    const form=document.createElement('form');form.className='ge-panel';form.setAttribute('aria-label','영상 추가');
+    const l1=document.createElement('label');l1.textContent='분류';const sel=document.createElement('select');secs.forEach(s=>{const o=document.createElement('option');o.value=s.id;o.textContent=s.name;sel.appendChild(o)});l1.appendChild(sel);
+    const l2=document.createElement('label');l2.textContent='유튜브 링크';const url=document.createElement('input');url.type='url';url.required=true;url.placeholder='https://youtu.be/...';l2.appendChild(url);
+    const l3=document.createElement('label');l3.textContent='제목 (비워 두면 자동으로 찾아요)';const ti=document.createElement('input');ti.type='text';ti.maxLength=300;l3.appendChild(ti);
+    const cancel=document.createElement('button');cancel.type='button';cancel.className='ge-btn plain';cancel.textContent='취소';
+    const go=document.createElement('button');go.type='submit';go.className='ge-btn';go.textContent='저장';
+    const row=document.createElement('div');row.className='ge-row';row.append(cancel,go);
+    const msg=document.createElement('p');msg.className='ge-msg';msg.setAttribute('role','status');
+    form.append(l1,l2,l3,row,msg);
+    const close=()=>{url.value='';ti.value='';msg.textContent='';form.classList.remove('open');addB.setAttribute('aria-expanded','false');};
+    addB.addEventListener('click',()=>{const o=form.classList.toggle('open');addB.setAttribute('aria-expanded',String(o));if(o)url.focus();});
+    cancel.addEventListener('click',()=>{close();addB.focus();});
+    form.addEventListener('submit',async e=>{e.preventDefault();
+      const u=url.value.trim();if(!/^https:\/\//.test(u)){msg.textContent='https:// 로 시작하는 링크를 넣어 주세요.';return;}
+      const s=findSec(document,sel.value);const k=keyOf(u);
+      if([...s.note.querySelectorAll(':scope > .item')].some(x=>itemKey(x)===k)){msg.textContent='이 분류에 이미 있는 영상이에요.';return;}
+      go.disabled=true;msg.textContent='제목 찾는 중…';
+      let title=ti.value.trim()||await fetchTitle(u)||'(제목 확인 안 됨)';
+      const it=ops.add(document,{cat:sel.value,url:u,title});decorate(it,sel.value);renumber(s.note);
+      commit('add',{cat:sel.value,url:u,title},'추가: '+sel.value+' '+title);
+      go.disabled=false;close();it.scrollIntoView({block:'center'});
+    });
+    anchor.after(bar,form);
+  }
+  // admin link
+  const end=document.getElementById('end')||document.body.lastElementChild;
+  const admin=document.createElement('button');admin.type='button';admin.className='ge-admin';
+  const panel=document.createElement('div');panel.className='ge-panel';
+  const lab=document.createElement('label');lab.textContent='GitHub 열쇠(토큰)';const inp=document.createElement('input');inp.type='password';inp.autocomplete='off';inp.spellcheck=false;lab.appendChild(inp);
+  const r2=document.createElement('div');r2.className='ge-row';const c2=document.createElement('button');c2.type='button';c2.className='ge-btn plain';c2.textContent='취소';const s2=document.createElement('button');s2.type='button';s2.className='ge-btn';s2.textContent='열쇠 저장';r2.append(c2,s2);
+  const m2=document.createElement('p');m2.className='ge-msg';m2.setAttribute('role','status');
+  panel.append(lab,r2,m2);
+  end.after(admin,panel);
+  function refreshAdmin(){admin.textContent=getTok()?'관리 끄기':'관리';}
+  refreshAdmin();
+  admin.addEventListener('click',()=>{if(getTok()){setTok('');location.reload();return;}panel.classList.toggle('open');if(panel.classList.contains('open'))inp.focus();});
+  c2.addEventListener('click',()=>{inp.value='';m2.textContent='';panel.classList.remove('open');});
+  async function check(tok){try{const r=await fetch('https://api.github.com/repos/'+OWNER+'/'+REPO,{headers:{'Authorization':'Bearer '+tok,'Accept':'application/vnd.github+json'}});if(!r.ok)return false;const j=await r.json();return !!(j.permissions&&j.permissions.push);}catch(e){return false;}}
+  s2.addEventListener('click',async()=>{const v=inp.value.trim();if(!v){m2.textContent='열쇠를 붙여넣어 주세요.';return;}m2.textContent='확인 중…';if(await check(v)){setTok(v);location.reload();}else{m2.textContent='이 열쇠로는 이 페이지를 고칠 수 없어요. 열쇠를 다시 확인해 주세요.';}});
+  if(getTok()){check(getTok()).then(ok=>{if(ok)enable();else say('저장된 열쇠가 맞지 않아요. 맨 아래 "관리 끄기" 후 다시 넣어 주세요.',true);});}
+})();
+</script>
+<!-- GHEDIT:END -->
 </body>
 </html>
