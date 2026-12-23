@@ -970,6 +970,7 @@ h2{font-size:19px;margin:28px 0 10px}
 .gbar{margin:34px 0 4px;padding:8px 14px;border-radius:10px;background:light-dark(#5b60c9,#3b3f8f);color:#fff;font-weight:700;font-size:15px}
 .item.doc{background:light-dark(#e3f2fd,#1c3346);margin:10px -12px;padding:14px 12px;border-radius:10px;border-bottom:0}
 .subnote .item.doc{background:light-dark(#fdf3dc,#3a3222)}
+.cg[data-g="세계로 학습코너"] .cg-p a{color:light-dark(#72243e,#fbeaf0)!important;background:light-dark(#fbe4ec,#4b1f30)!important;border-color:light-dark(#f4c0d1,#7a3350)!important}
 .cg-empty{font-size:13px;color:var(--mute);padding:6px 0}
 .cg.alt .cg-p a{color:light-dark(#085041,#e1f5ee);background:light-dark(#e1f5ee,#0f3d33);border-color:light-dark(#9fe1cb,#1d6b57)}
 </style>
@@ -999,7 +1000,7 @@ h2{font-size:19px;margin:28px 0 10px}
     a.textContent=a.textContent.replace(/^(\d+)\s+애터미\s+/,'$1 ');});
   nav.textContent='';nav.classList.add('grouped');let k=0;
   groups.forEach((g,i)=>{if(!buckets[i].length&&!g[2])return;
-    const d=document.createElement('div');d.className='cg'+(k++%2?' alt':'');
+    const d=document.createElement('div');d.className='cg'+(k++%2?' alt':'');d.dataset.g=g[0];
     const h=document.createElement('p');h.className='cg-h';h.textContent=g[0];
     const p=document.createElement('div');p.className='cg-p';buckets[i].forEach(a=>{p.appendChild(a);const n=parseInt(a.getAttribute('href').slice(2),10);if(subs[n]){const r=document.createElement('div');r.className='cg-sub';subs[n].forEach(x=>r.appendChild(x));p.appendChild(r);}});
     if(!buckets[i].length){const e=document.createElement('span');e.className='cg-empty';e.textContent='아직 분류가 없어요';p.appendChild(e);}d.append(h,p);nav.appendChild(d);});
