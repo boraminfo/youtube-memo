@@ -951,6 +951,8 @@ h2{font-size:19px;margin:28px 0 10px}
 .subsec{margin-left:18px;padding-left:10px;border-left:3px solid var(--line)}
 .subsec h2{font-size:1.05em}
 .subnote{margin-left:18px;padding-left:10px;border-left:3px solid var(--line)}
+.sh.sep{border-top:2px solid light-dark(#5b60c9,#8f94ff);padding-top:14px;margin-top:22px}
+.gbar{margin:34px 0 4px;padding:8px 14px;border-radius:10px;background:light-dark(#5b60c9,#3b3f8f);color:#fff;font-weight:700;font-size:15px}
 .cg-empty{font-size:13px;color:var(--mute);padding:6px 0}
 .cg.alt .cg-p a{color:light-dark(#085041,#e1f5ee);background:light-dark(#e1f5ee,#0f3d33);border-color:light-dark(#9fe1cb,#1d6b57)}
 </style>
@@ -984,6 +986,12 @@ h2{font-size:19px;margin:28px 0 10px}
     const h=document.createElement('p');h.className='cg-h';h.textContent=g[0];
     const p=document.createElement('div');p.className='cg-p';buckets[i].forEach(a=>{p.appendChild(a);const n=parseInt(a.getAttribute('href').slice(2),10);if(subs[n]){const r=document.createElement('div');r.className='cg-sub';subs[n].forEach(x=>r.appendChild(x));p.appendChild(r);}});
     if(!buckets[i].length){const e=document.createElement('span');e.className='cg-empty';e.textContent='아직 분류가 없어요';p.appendChild(e);}d.append(h,p);nav.appendChild(d);});
+  let lastG=-1;
+  document.querySelectorAll('.sh').forEach((sh,idx)=>{const h=sh.querySelector('h2[id^="c"]');if(!h)return;const n=parseInt(h.id.slice(1),10);
+    const gi=groups.findIndex(g=>g[1](parentOf[n]||n));
+    if(!parentOf[n]&&idx>0)sh.classList.add('sep');
+    if(gi!==lastG&&!parentOf[n]){const b=document.createElement('div');b.className='gbar';b.textContent=groups[gi][0];sh.parentNode.insertBefore(b,sh);sh.classList.remove('sep');lastG=gi;}
+  });
   Object.keys(parentOf).forEach(c=>{const h=document.getElementById('c'+c);const sh=h&&h.closest('.sh');if(!sh)return;sh.classList.add('subsec');const nx=sh.nextElementSibling;if(nx&&nx.classList.contains('note'))nx.classList.add('subnote');});
 })();
 </script>
