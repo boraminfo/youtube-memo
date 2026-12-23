@@ -1033,7 +1033,7 @@ h2{font-size:19px;margin:28px 0 10px}
   }
   refreshAdmin();
   admin.addEventListener('click',()=>{
-    if(getTok()){setHide(!getHide());refreshAdmin();return;}
+    if(getTok()){const y0=admin.getBoundingClientRect().top;setHide(!getHide());refreshAdmin();const dy=admin.getBoundingClientRect().top-y0;if(dy)window.scrollBy(0,dy);return;}
     panel.classList.toggle('open');refreshAdmin();if(panel.classList.contains('open'))inp.focus();
   });
   kdel.addEventListener('click',()=>{ask.hidden=false;kdel.hidden=true;no.focus();});
