@@ -868,7 +868,8 @@ h2{font-size:19px;margin:28px 0 10px}
 </main>
 <!-- GHEDIT:START -->
 <style>
-.ge-admin{display:block;margin:28px auto 8px;font:inherit;font-size:12px;color:var(--mute);background:none;border:0;opacity:.55;cursor:pointer;min-height:32px;padding:0 10px}
+.ge-adrow{display:flex;justify-content:center;align-items:center;gap:6px;flex-wrap:wrap;margin:28px auto 8px}
+.ge-admin{display:inline-block;margin:0;font:inherit;font-size:12px;color:var(--mute);background:none;border:0;opacity:.55;cursor:pointer;min-height:32px;padding:0 10px}
 .ge-panel{display:none;background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:14px;margin:0 0 16px;flex-direction:column;gap:10px}
 .ge-panel.open{display:flex}
 .ge-panel label{font-size:14px;color:var(--mute);display:flex;flex-direction:column;gap:4px}
@@ -884,6 +885,9 @@ h2{font-size:19px;margin:28px 0 10px}
 .ge-mv{font-size:16px;line-height:1;min-width:40px;color:var(--ink)}
 .ge-mv:disabled,.ge-del:disabled{opacity:.3;cursor:default}
 .ge-btn:focus-visible,.ge-del:focus-visible,.ge-mv:focus-visible,.ge-admin:focus-visible,.ge-panel input:focus-visible,.ge-panel select:focus-visible{outline:3px solid var(--link);outline-offset:2px}
+.ge-off .ge-ctl,.ge-off .ge-bar,.ge-off form.ge-panel{display:none!important}
+.ge-admin[aria-pressed=true]{opacity:.9;font-weight:700}
+.ge-ask{font-size:13px;color:var(--ink)}
 .ge-msg{font-size:14px;color:var(--mute);min-height:1.4em;margin:0}
 .ge-toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:14px;z-index:50;max-width:90vw;display:none}
 </style>
@@ -995,22 +999,45 @@ h2{font-size:19px;margin:28px 0 10px}
     });
     anchor.after(bar,form);
   }
-  // admin link
+  // admin row: [관리] [열쇠 삭제]
   const end=document.getElementById('end')||document.body.lastElementChild;
-  const admin=document.createElement('button');admin.type='button';admin.className='ge-admin';
+  const HK='gh_edit_hide';
+  const getHide=()=>{try{return localStorage.getItem(HK)==='1'}catch(e){return false}};
+  const setHide=v=>{try{v?localStorage.setItem(HK,'1'):localStorage.removeItem(HK)}catch(e){}};
+  const adrow=document.createElement('div');adrow.className='ge-adrow';
+  const admin=document.createElement('button');admin.type='button';admin.className='ge-admin';admin.textContent='관리';
+  const kdel=document.createElement('button');kdel.type='button';kdel.className='ge-admin';kdel.textContent='열쇠 삭제';
+  const ask=document.createElement('span');ask.className='ge-ask';ask.hidden=true;ask.textContent='정말 삭제하겠습니까? ';
+  const yes=document.createElement('button');yes.type='button';yes.className='ge-admin';yes.textContent='예(y)';
+  const no=document.createElement('button');no.type='button';no.className='ge-admin';no.textContent='아니오(n)';
+  ask.append(yes,no);
+  adrow.append(admin,kdel,ask);
   const panel=document.createElement('div');panel.className='ge-panel';
   const lab=document.createElement('label');lab.textContent='GitHub 열쇠(토큰)';const inp=document.createElement('input');inp.type='password';inp.autocomplete='off';inp.spellcheck=false;lab.appendChild(inp);
   const r2=document.createElement('div');r2.className='ge-row';const c2=document.createElement('button');c2.type='button';c2.className='ge-btn plain';c2.textContent='취소';const s2=document.createElement('button');s2.type='button';s2.className='ge-btn';s2.textContent='열쇠 저장';r2.append(c2,s2);
   const m2=document.createElement('p');m2.className='ge-msg';m2.setAttribute('role','status');
   panel.append(lab,r2,m2);
-  end.after(admin,panel);
-  function refreshAdmin(){admin.textContent=getTok()?'관리 끄기':'관리';}
+  end.after(adrow,panel);
+  function refreshAdmin(){
+    const has=!!getTok();
+    kdel.hidden=!has; if(!has) ask.hidden=true;
+    const on=has?!getHide():panel.classList.contains('open');
+    admin.setAttribute('aria-pressed',String(on));
+    document.body.classList.toggle('ge-off',has&&getHide());
+  }
   refreshAdmin();
-  admin.addEventListener('click',()=>{if(getTok()){setTok('');location.reload();return;}panel.classList.toggle('open');if(panel.classList.contains('open'))inp.focus();});
-  c2.addEventListener('click',()=>{inp.value='';m2.textContent='';panel.classList.remove('open');});
+  admin.addEventListener('click',()=>{
+    if(getTok()){setHide(!getHide());refreshAdmin();return;}
+    panel.classList.toggle('open');refreshAdmin();if(panel.classList.contains('open'))inp.focus();
+  });
+  kdel.addEventListener('click',()=>{ask.hidden=false;kdel.hidden=true;no.focus();});
+  no.addEventListener('click',()=>{ask.hidden=true;kdel.hidden=false;kdel.focus();});
+  yes.addEventListener('click',()=>{setTok('');setHide(false);location.reload();});
+  document.addEventListener('keydown',e=>{if(ask.hidden)return;if(e.key==='y'||e.key==='Y')yes.click();else if(e.key==='n'||e.key==='N'||e.key==='Escape')no.click();});
+  c2.addEventListener('click',()=>{inp.value='';m2.textContent='';panel.classList.remove('open');refreshAdmin();});
   async function check(tok){try{const r=await fetch('https://api.github.com/repos/'+OWNER+'/'+REPO,{headers:{'Authorization':'Bearer '+tok,'Accept':'application/vnd.github+json'}});if(!r.ok)return false;const j=await r.json();return !!(j.permissions&&j.permissions.push);}catch(e){return false;}}
-  s2.addEventListener('click',async()=>{const v=inp.value.trim();if(!v){m2.textContent='열쇠를 붙여넣어 주세요.';return;}m2.textContent='확인 중…';if(await check(v)){setTok(v);location.reload();}else{m2.textContent='이 열쇠로는 이 페이지를 고칠 수 없어요. 열쇠를 다시 확인해 주세요.';}});
-  if(getTok()){check(getTok()).then(ok=>{if(ok)enable();else say('저장된 열쇠가 맞지 않아요. 맨 아래 "관리 끄기" 후 다시 넣어 주세요.',true);});}
+  s2.addEventListener('click',async()=>{const v=inp.value.trim();if(!v){m2.textContent='열쇠를 붙여넣어 주세요.';return;}m2.textContent='확인 중…';if(await check(v)){setTok(v);setHide(false);location.reload();}else{m2.textContent='이 열쇠로는 이 페이지를 고칠 수 없어요. 열쇠를 다시 확인해 주세요.';}});
+  if(getTok()){check(getTok()).then(ok=>{if(ok)enable();else say('저장된 열쇠가 맞지 않아요. 맨 아래 "열쇠 삭제" 후 다시 넣어 주세요.',true);});}
 })();
 </script>
 <!-- GHEDIT:END -->
