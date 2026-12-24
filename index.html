@@ -52,6 +52,9 @@ h2{font-size:19px;margin:28px 0 10px}
 .thumb img{display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:cover}
 /* 썸네일이 있으면 주소 줄은 숨긴다(12-25). 편집 스크립트가 주소를 쓰므로 지우지 않는다 */
 .item a.thumb ~ a{display:none}
+/* 썸네일 없는 자료(구글 드라이브 · PDF) — 주소 대신 제목을 크게 쓴 네모 상자(12-25) */
+.item a.docbox{display:flex;align-items:center;justify-content:center;text-align:center;margin:8px 0 4px;padding:18px 16px;min-height:72px;border:2px solid light-dark(#7fb2dc,#4d7fa8);border-radius:12px;background:var(--paper);color:light-dark(#14324a,#dcefff);font-size:clamp(21px,5.6vw,26px);line-height:1.35;font-weight:700;text-decoration:none;word-break:keep-all}
+@media (hover:hover){.item a.docbox:hover{background:light-dark(#dcefff,#1f3a50)}}
 .item > .t{cursor:pointer}
 @media (hover:hover){.item > .t:hover{color:var(--link)}}
 .empty{color:var(--mute);font-size:15px;margin:14px 0}
@@ -1625,6 +1628,21 @@ document.addEventListener('click',e=>{
 });
 </script>
 <!-- TITLECLICK:END -->
+<!-- DOCBOX:START -->
+<script>
+// 썸네일 없는 자료는 주소 자리에 제목을 크게 쓴다(12-25). 화면에서만 바꾸고 파일에는 주소가 그대로 남는다
+(function(){
+  const paint=()=>document.querySelectorAll('.item').forEach(it=>{
+    if(it.querySelector('a.thumb'))return;
+    const t=it.querySelector('p.t'),a=it.querySelector('a[href]');if(!t||!a)return;
+    const s=[...t.childNodes].filter(x=>x.nodeType===3).map(x=>x.textContent).join('').replace(/^\s*\d+\.\s*/,'').replace(/\s*\(구글 드라이브\)\s*$/,'').trim();
+    a.classList.add('docbox');if(s&&a.textContent!==s)a.textContent=s;
+  });
+  paint();let w=null;
+  new MutationObserver(()=>{clearTimeout(w);w=setTimeout(paint,50);}).observe(document.body,{childList:true,subtree:true,characterData:true});
+})();
+</script>
+<!-- DOCBOX:END -->
 <!-- GHEDIT:START -->
 <style>
 .ge-adrow{display:flex;justify-content:center;align-items:center;gap:6px;flex-wrap:wrap;margin:28px auto 8px}
