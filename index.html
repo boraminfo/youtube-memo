@@ -1665,8 +1665,10 @@ html.gv-on{scroll-padding-top:66px}
   nav.addEventListener('click',e=>{const a=e.target.closest('a[href^="#c"]');const x=a&&groupOf(a.getAttribute('href').slice(1));if(x)show(x,a.getAttribute('href').slice(1));});
   grp.addEventListener('click',()=>{show(cur);setTimeout(()=>document.getElementById(last).scrollIntoView(),0);});
   all.addEventListener('click',back);
-  // 뒤로가기: 주소가 비면 전체, #c20 은 그 분류만, #gc20 은 그 묶음. 맨 위 · 맨 아래 단추는 보던 것 그대로
+  // 뒤로가기: 주소가 비면 전체, #c20 은 그 분류만, #gc20 은 그 묶음. 분류 제목 옆 「맨 위로」 는 보던 것 그대로
   const byHash=()=>{const id=location.hash.slice(1);if(!id){if(cur)back();return;}const m=/^(g?)(c\d+)$/.exec(id),x=m&&groupOf(m[2]),o=m&&!m[1]?m[2]:null;if(x&&(x!==cur||o!==one)){last=m[2];show(x,o);document.getElementById(last).scrollIntoView();}};
+  // 왼쪽 동그라미 단추는 가린 것을 모두 풀고 맨 위 · 맨 아래로(12-25)
+  document.querySelectorAll('.upfix,.downfix').forEach(a=>a.addEventListener('click',()=>show(null)));
   addEventListener('hashchange',byHash);if(location.hash)byHash();
   // 안 보이는 분류에 영상을 추가하면 그 분류를 보여 준다
   document.addEventListener('submit',e=>{const s=cur&&e.target.querySelector('select');const x=s&&groupOf(s.value);if(x&&(one?s.value!==one:x!==cur))show(x,s.value);},true);
