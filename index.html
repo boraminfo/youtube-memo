@@ -1632,35 +1632,40 @@ document.addEventListener('click',e=>{
 <style>
 .gv-off{display:none!important}
 .gv-bar{position:sticky;top:0;z-index:4;display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 14px;padding:8px 0 8px 60px;background:var(--bg);border-bottom:1px solid var(--line)}
-.gv-bar b{font-size:16px;line-height:1.3}
+.gv-bar a.gv-grp{background:light-dark(#ece6fb,#3a2f5c);color:light-dark(#3c2a7a,#ece6fb)}
+.gv-bar a.gv-grp[aria-current]{outline:2px solid light-dark(#5b60c9,#8f94ff)}
+html body .cats .cg-p a.gv-now{outline:3px solid light-dark(#5b60c9,#8f94ff);outline-offset:1px}
+html.gv-one .sh.sep{border-top:0;padding-top:0}
 .gv-bar a{flex:none;display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:999px;background:light-dark(#5b60c9,#3b3f8f);color:#fff;font-size:15px;font-weight:700;text-decoration:none}
 .gv-bar a:focus-visible{outline:3px solid var(--link);outline-offset:2px}
 html.gv-on{scroll-padding-top:76px}
 </style>
 <script>
-// 상단 단추를 누르면 그 단추가 속한 묶음만 보인다(12-25). 화면에서만 가리고 파일은 그대로다
+// 상단 단추를 누르면 그 분류만, 「그룹별로 보기」 를 누르면 그 묶음만 보인다(12-25). 화면에서만 가리고 파일은 그대로다
 (function(){
   const nav=document.querySelector('nav.cats.grouped'),end=document.getElementById('end');if(!nav||!end)return;
-  const parts=[];let g=null;
-  for(let e=nav.nextElementSibling;e&&e!==end;e=e.nextElementSibling){if(e.classList.contains('gbar'))g=e.textContent;if(g!==null)parts.push([e,g]);}
+  const parts=[];let g=null,c=null;
+  for(let e=nav.nextElementSibling;e&&e!==end;e=e.nextElementSibling){if(e.classList.contains('gbar')){g=e.textContent;c=null;}const h=e.querySelector('h2[id^="c"]');if(h)c=h.id;if(g!==null)parts.push([e,g,c]);}
   const groupOf=id=>{const h=/^c\d+$/.test(id)&&document.getElementById(id),sh=h&&h.closest('.sh'),p=sh&&parts.find(x=>x[0]===sh);return p?p[1]:null;};
   const bar=document.createElement('div');bar.className='gv-bar gv-off';
-  const name=document.createElement('b'),all=document.createElement('a');all.href='#top';all.textContent='전체 보기';bar.append(name,all);nav.before(bar);
-  let cur=null;
-  function show(x){
-    cur=x;name.textContent=x||'';bar.classList.toggle('gv-off',!x);document.documentElement.classList.toggle('gv-on',!!x);
-    parts.forEach(p=>p[0].classList.toggle('gv-off',!!x&&p[1]!==x));
+  const grp=document.createElement('a'),all=document.createElement('a');grp.className='gv-grp';grp.textContent='그룹별로 보기';all.href='#top';all.textContent='전체 보기';bar.append(grp,all);nav.before(bar);
+  let cur=null,one=null,last='';
+  function show(x,id){
+    cur=x;one=id||null;if(id)last=id;grp.href='#g'+last;grp.toggleAttribute('aria-current',!id);document.documentElement.classList.toggle('gv-one',!!id);bar.classList.toggle('gv-off',!x);document.documentElement.classList.toggle('gv-on',!!x);
+    parts.forEach(p=>p[0].classList.toggle('gv-off',!!x&&(id?p[2]!==id:p[1]!==x)));
+    nav.querySelectorAll('a').forEach(a=>a.classList.toggle('gv-now',!!id&&a.getAttribute('href')==='#'+id));
     nav.querySelectorAll('.cg').forEach(c=>c.classList.toggle('gv-off',!!x&&c.dataset.g!==x));
   }
   const back=()=>{const x=cur;show(null);const c=[...nav.querySelectorAll('.cg')].find(c=>c.dataset.g===x);if(c)setTimeout(()=>c.scrollIntoView({block:'center'}),0);};
   // 가린 뒤에 원래 이동이 일어나므로 누른 분류로 바로 간다
-  nav.addEventListener('click',e=>{const a=e.target.closest('a[href^="#c"]');const x=a&&groupOf(a.getAttribute('href').slice(1));if(x)show(x);});
+  nav.addEventListener('click',e=>{const a=e.target.closest('a[href^="#c"]');const x=a&&groupOf(a.getAttribute('href').slice(1));if(x)show(x,a.getAttribute('href').slice(1));});
+  grp.addEventListener('click',()=>{show(cur);setTimeout(()=>document.getElementById(last).scrollIntoView(),0);});
   all.addEventListener('click',back);
-  // 뒤로가기: 주소에 분류가 없으면 전체, 있으면 그 묶음. 맨 위 · 맨 아래 단추는 보던 묶음 그대로
-  const byHash=()=>{const id=location.hash.slice(1);if(!id){if(cur)back();return;}const x=groupOf(id);if(x&&x!==cur){show(x);document.getElementById(id).scrollIntoView();}};
+  // 뒤로가기: 주소가 비면 전체, #c20 은 그 분류만, #gc20 은 그 묶음. 맨 위 · 맨 아래 단추는 보던 것 그대로
+  const byHash=()=>{const id=location.hash.slice(1);if(!id){if(cur)back();return;}const m=/^(g?)(c\d+)$/.exec(id),x=m&&groupOf(m[2]),o=m&&!m[1]?m[2]:null;if(x&&(x!==cur||o!==one)){last=m[2];show(x,o);document.getElementById(last).scrollIntoView();}};
   addEventListener('hashchange',byHash);if(location.hash)byHash();
-  // 다른 묶음에 영상을 추가하면 그 묶음을 보여 준다
-  document.addEventListener('submit',e=>{const s=cur&&e.target.querySelector('select');const x=s&&groupOf(s.value);if(x&&x!==cur)show(x);},true);
+  // 안 보이는 분류에 영상을 추가하면 그 분류를 보여 준다
+  document.addEventListener('submit',e=>{const s=cur&&e.target.querySelector('select');const x=s&&groupOf(s.value);if(x&&(one?s.value!==one:x!==cur))show(x,s.value);},true);
 })();
 </script>
 <!-- GROUPVIEW:END -->
