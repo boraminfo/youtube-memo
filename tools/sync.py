@@ -15,6 +15,7 @@ def secs(s):
     nx=[x for x in (rest.find('  <div class="sh">'),rest.find('  <div id="end">')) if x>=0]
     d[int(m.group(1))]=(m.group(2),a,m.end()+min(nx))
   return d
+W=lambda x:re.sub(r'\s+','',x)
 def strip_ex(block):
   if not EX: return block
   for u in EX:
@@ -29,7 +30,7 @@ for n in sorted(ps):
   name,a,b=ps[n];want=strip_ex(P[a:b]);ms=secs(M)
   if n in ms:
     _,c,d=ms[n]
-    if M[c:d]!=want: M=M[:c]+want+M[d:];log.append('고침 %d %s'%(n,name))
+    if W(M[c:d])!=W(want): M=M[:c]+want+M[d:];log.append('고침 %d %s'%(n,name))
   else:
     later=[k for k in ms if k>n];pos=ms[min(later)][1] if later else M.find('  <div id="end">')
     M=M[:pos]+want+M[pos:];log.append('추가 %d %s'%(n,name))
