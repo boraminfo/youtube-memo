@@ -1,6 +1,6 @@
 {
- "name": "유튜브링크주소",
- "short_name": "유튜브링크주소",
+ "name": "세계로클럽-공부방",
+ "short_name": "세계로클럽-공부방",
  "start_url": "./",
  "scope": "./",
  "display": "standalone",
