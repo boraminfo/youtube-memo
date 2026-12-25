@@ -37,7 +37,7 @@ label{display:block;margin-top:12px;font-size:14px;opacity:.85}
 <h1>세계로클럽-공부방</h1>
 <p>비밀번호를 넣어 주세요.</p>
 <input type="password" id="pw" autocomplete="current-password" inputmode="text" autofocus>
-<label><input type="checkbox" id="rm" checked> 이 기기에서 기억하기</label>
+<label><input type="checkbox" id="rm" checked> 오늘 밤 12시까지 기억하기</label>
 <button type="submit">열기</button>
 <div class="err" id="er"></div>
 </form>
@@ -45,15 +45,16 @@ label{display:block;margin-top:12px;font-size:14px;opacity:.85}
 <script>
 (function(){
 var D=JSON.parse(document.getElementById('enc').textContent),K='memo_pw';
+function today(){return new Date(Date.now()+9*3600e3).toISOString().slice(0,10)}
 function u(s){var b=atob(s),a=new Uint8Array(b.length);for(var i=0;i<b.length;i++)a[i]=b.charCodeAt(i);return a}
 async function open_(pw,save){
  var km=await crypto.subtle.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveKey']);
  var k=await crypto.subtle.deriveKey({name:'PBKDF2',salt:u(D.s),iterations:D.n,hash:'SHA-256'},km,{name:'AES-GCM',length:256},false,['decrypt']);
  var pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:u(D.i)},k,u(D.c));
- try{if(save)localStorage.setItem(K,pw);else localStorage.removeItem(K)}catch(e){}
+ try{if(save)localStorage.setItem(K,JSON.stringify({p:pw,d:today()}));else localStorage.removeItem(K)}catch(e){}
  var h=new TextDecoder().decode(pt);document.open();document.write(h);document.close();
 }
-var saved=null;try{saved=localStorage.getItem(K)}catch(e){}
+var saved=null;try{var o=JSON.parse(localStorage.getItem(K)||'null');if(o&&o.d===today())saved=o.p;else localStorage.removeItem(K)}catch(e){try{localStorage.removeItem(K)}catch(_){}}
 if(saved)open_(saved,true).catch(function(){try{localStorage.removeItem(K)}catch(e){}});
 document.getElementById('f').addEventListener('submit',function(e){e.preventDefault();
  var er=document.getElementById('er');er.textContent='여는 중…';
